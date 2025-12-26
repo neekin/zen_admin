@@ -1,99 +1,226 @@
 <%= turbo_frame_tag "modal" do %>
   <div class="modal fade" tabindex="-1" data-controller="modal" data-action="turbo:submit-end->modal#submitEnd">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h4 class="modal-title"><%= action_name.humanize %> <%= @resource.model.name %></h4>
-          <button type="button" class="close" data-action="modal#close" aria-label="Close">
-            <span aria-hidden="true">&times;</span>
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg overflow-hidden" style="border-radius: 12px; display: flex; flex-direction: column; max-height: 90vh;">
+        <% # Modal Header - 固定在顶部 %>
+        <div class="modal-header bg-light py-3 border-bottom-0 flex-shrink-0">
+          <div class="d-flex align-items-center">
+            <div class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+              <i class="fas <%= @record.persisted? ? 'fa-edit' : 'fas fa-plus' %>"></i>
+            </div>
+            <div>
+              <h4 class="modal-title fw-bold text-dark mb-0">
+                <%= @record.persisted? ? t('zen_admin.actions.edit') : t('zen_admin.actions.new', resource: @resource.label) %>
+              </h4>
+              <p class="text-muted small mb-0"><%= @resource.model_name %></p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-light border-0 rounded-circle shadow-none" data-action="modal#close" aria-label="Close" style="width: 32px; height: 32px; padding: 0;">
+            <i class="fas fa-times text-muted"></i>
           </button>
         </div>
         
-        <%= form_with model: [@resource.name.to_sym, @record], url: action_name == 'new' ? ui_resources_path(@resource.name) : ui_resource_show_path(@resource.name, @record), method: action_name == 'new' ? :post : :patch do |form| %>
-          <div class="modal-body">
+        <%= form_with model: [@resource.name.to_sym, @record], 
+                      url: @record.persisted? ? ui_resource_path(@resource.name, @record) : ui_resource_index_path(@resource.name), 
+                      method: @record.persisted? ? :patch : :post,
+                      class: "d-flex flex-column overflow-hidden" do |form| %>
+          
+          <% # Modal Body - 开启滚动区域 %>
+          <div class="modal-body p-4 flex-grow-1" style="overflow-y: auto;">
+            <% # Error Messages %>
             <% if @record.errors.any? %>
-              <div class="alert alert-danger alert-dismissible">
-                <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
-                <h5><i class="icon fas fa-ban"></i> Error!</h5>
-                <%= pluralize(@record.errors.count, "error") %> prohibited this <%= @resource.model.name.downcase %> from being saved:
-                <ul>
-                  <% @record.errors.each do |error| %>
-                    <li><%= error.full_message %></li>
-                  <% end %>
-                </ul>
-              </div>
-            <% end %>
-
-            <% @resource.form_fields.each do |field| %>
-              <div class="form-group">
-                <%= form.label field.name, field.name.to_s.humanize %>
-                <% case field.type.to_sym %>
-                <% when :password %>
-                  <%= form.password_field field.name, class: 'form-control', placeholder: "Enter #{field.name.to_s.humanize}" %>
-                <% when :text %>
-                  <%= form.text_area field.name, class: 'form-control', rows: 3, placeholder: "Enter #{field.name.to_s.humanize}" %>
-                <% when :select %>
-                  <% collection = field.options[:collection] %>
-                  <% collection = collection.call if collection.respond_to?(:call) %>
-                  <%= form.select field.name, collection, { include_blank: true }, { class: 'form-control' } %>
-                <% when :file %>
-                  <div class="custom-file">
-                    <%= form.file_field field.name, class: 'custom-file-input' %>
-                    <%= form.label field.name, class: 'custom-file-label' %>
+              <div class="alert alert-danger border-0 shadow-sm mb-4" role="alert">
+                <div class="d-flex">
+                  <i class="fas fa-exclamation-circle fs-4 me-3 mt-1"></i>
+                  <div>
+                    <h6 class="fw-bold mb-1"><%= t('zen_admin.ui.errors') %></h6>
+                    <ul class="mb-0 small">
+                      <% @record.errors.each do |error| %>
+                        <li><%= error.full_message %></li>
+                      <% end %>
+                    </ul>
                   </div>
-                <% when :rich_text %>
-                  <%= form.rich_text_area field.name %>
-                <% else %>
-                  <%= form.text_field field.name, class: 'form-control', placeholder: "Enter #{field.name.to_s.humanize}" %>
-                <% end %>
+                </div>
               </div>
             <% end %>
 
+            <div class="row g-4">
+              <% @resource.form_fields.each do |field| %>
+                <div class="col-12">
+                  <label class="form-label fw-bold text-dark mb-2 d-flex align-items-center">
+                    <%= field.label %>
+                    <% if field.required %>
+                      <span class="text-danger ms-1">*</span>
+                    <% end %>
+                  </label>
+                  
+                  <div class="field-container">
+                    <% case field.type.to_sym %>
+                    <% when :password %>
+                      <%= form.password_field field.name, class: 'form-control form-control-lg fs-6', placeholder: "请输入 #{field.label}..." %>
+                    <% when :text %>
+                      <%= form.text_area field.name, class: 'form-control fs-6', rows: 4, placeholder: "请输入 #{field.label}内容..." %>
+                    <% when :select %>
+                      <% collection = field.options[:collection] %>
+                      <% collection = collection.call if collection.respond_to?(:call) %>
+                      <% selected_value = @record.send(field.name) || (collection.first[1] if !@record.persisted? && collection.any?) rescue nil %>
+                      <%= form.select field.name, collection, { selected: selected_value, include_blank: "请选择..." }, { class: 'form-select form-select-lg fs-6' } %>
+                    <% when :radio %>
+                      <div class="zen-radio-group d-flex flex-wrap gap-2 mt-1">
+                        <% collection = field.options[:collection] %>
+                        <% collection = collection.call if collection.respond_to?(:call) %>
+                        <% 
+                          current_val = @record.send(field.name)
+                          # 如果当前值为空，则标记第一个为默认选中
+                          should_default = current_val.nil? || (current_val.respond_to?(:empty?) && current_val.empty?)
+                        %>
+                        <% collection.each_with_index do |(label, value), idx| %>
+                          <% unique_id = "#{field.name}_#{value}_#{@record.object_id}" %>
+                          <% checked = should_default ? (idx == 0) : (current_val.to_s == value.to_s) %>
+                          <div class="zen-radio-item">
+                            <input type="radio" 
+                                   name="<%= form.object_name %>[<%= field.name %>]" 
+                                   value="<%= value %>" 
+                                   id="<%= unique_id %>" 
+                                   class="zen-radio-input"
+                                   <%= 'checked' if checked %>>
+                            <label for="<%= unique_id %>" class="zen-radio-label">
+                              <%= label %>
+                            </label>
+                          </div>
+                        <% end %>
+                      </div>
+                    <% when :multi_select %>
+                      <% collection = field.options[:collection] %>
+                      <% collection = collection.call if collection.respond_to?(:call) %>
+                      <% selected_values = @record.send(field.name).presence || ([] if @record.persisted?) rescue [] %>
+                      <div class="zen-ts-container">
+                        <%= form.select field.name, collection, { selected: selected_values }, { multiple: true, data: { controller: 'tom-select' } } %>
+                      </div>
+                    <% when :file %>
+                      <div class="image-upload-wrapper">
+                        <% attachment = @record.send(field.name) rescue nil %>
+                        <% has_image = attachment.respond_to?(:attached?) && attachment.attached? && attachment.representable? %>
+                        <div class="dropzone-area text-center p-4 border-2 border-dashed rounded-3 bg-light position-relative" style="cursor: pointer; transition: all 0.3s;">
+                          <label for="<%= "#{field.name}_input" %>" class="w-100 m-0 cursor-pointer">
+                            <% if has_image && @record.persisted? %>
+                              <div class="preview-container mb-3 text-center">
+                                <%= image_tag main_app.url_for(attachment), class: "img-fluid rounded shadow", style: "max-height: 180px;" %>
+                              </div>
+                              <div class="btn btn-sm btn-white border shadow-sm fw-bold">
+                                <i class="fas fa-sync-alt me-1 text-primary"></i> <%= t('zen_admin.ui.change_image') %>
+                              </div>
+                            <% else %>
+                              <div class="py-3 text-muted">
+                                <div class="icon-circle bg-white shadow-sm mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle" style="width: 64px; height: 64px;">
+                                  <i class="fas fa-cloud-upload-alt fa-lg text-primary"></i>
+                                </div>
+                                <h6 class="fw-bold text-dark mb-1"><%= t('zen_admin.ui.click_to_upload', field: field.label) %></h6>
+                                <p class="small mb-0">支持 JPG, PNG, GIF 等格式</p>
+                              </div>
+                            <% end %>
+                          </label>
+                          <%= form.file_field field.name, class: 'd-none', id: "#{field.name}_input", 
+                              onchange: "const label = this.closest('.dropzone-area').querySelector('label');
+                                         if (this.files && this.files[0]) {
+                                           const reader = new FileReader();
+                                           reader.onload = function(e) {
+                                             label.innerHTML = `<div class='preview-container mb-3'><img src='${e.target.result}' class='img-fluid rounded shadow' style='max-height: 180px;'></div><div class='text-success fw-bold'><i class='fas fa-check-circle me-1'></i>文件已就绪</div>`;
+                                           };
+                                           reader.readAsDataURL(this.files[0]);
+                                         }" %>
+                        </div>
+                      </div>
+                    <% when :rich_text %>
+                      <div class="rich-text-container shadow-sm rounded overflow-hidden border">
+                        <%= form.rich_text_area field.name %>
+                      </div>
+                    <% else %>
+                      <%= form.text_field field.name, class: 'form-control form-control-lg fs-6', placeholder: "请输入 #{field.label}..." %>
+                    <% end %>
+                  </div>
+
+                  <% if field.options[:help] %>
+                    <div class="form-text text-muted mt-2 ps-1 small"><%= field.options[:help].html_safe %></div>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+
+            <% # Related Records Section %>
             <% if @record.persisted? && @resource.model.reflect_on_all_associations(:has_many).any? %>
-              <div class="mt-4">
-                <h5 class="border-bottom pb-2">Related Records</h5>
-                <% @resource.model.reflect_on_all_associations(:has_many).each do |assoc| %>
-                  <div class="mb-3">
-                    <label><%= assoc.name.to_s.humanize %></label>
-                    <div class="card card-outline card-secondary mb-0">
-                      <div class="card-body p-2">
-                        <ul class="list-unstyled mb-0">
-                          <% associated_records = @record.send(assoc.name).limit(5) %>
-                          <% associated_records.each do |item| %>
-                            <li>
-                              <i class="fas fa-angle-right text-muted mr-1"></i>
+              <div class="mt-5 pt-4 border-top">
+                <h6 class="fw-bold text-dark mb-4 d-flex align-items-center small">
+                  <i class="fas fa-link me-2 text-primary opacity-50"></i><%= t('zen_admin.ui.related_records') %>
+                </h6>
+                <div class="row g-3">
+                  <% @resource.model.reflect_on_all_associations(:has_many).each do |assoc| %>
+                    <% next if assoc.name.to_s.include?("rich_text") || assoc.name.to_s.include?("attachments") %>
+                    <div class="col-md-6">
+                      <div class="card border shadow-none h-100 bg-white">
+                        <div class="card-header py-2 bg-light border-bottom-0">
+                          <span class="small fw-bold text-secondary"><%= assoc.name.to_s.humanize %></span>
+                        </div>
+                        <div class="card-body p-3 pt-2">
+                          <div class="list-group list-group-flush">
+                            <% associated_records = @record.send(assoc.name).limit(5) %>
+                            <% associated_records.each do |item| %>
                               <% associated_resource = ZenAdmin::Registry.instance[item.class] %>
                               <% display_name = item.try(:title) || item.try(:name) || "##{item.id}" %>
-                              
                               <% if associated_resource %>
-                                <%= link_to display_name, ui_resource_edit_path(associated_resource.name, item), data: { turbo_frame: "modal" }, class: "text-dark" %>
+                                <%= link_to display_name, ui_resource_path(associated_resource.name, item), data: { turbo_frame: "modal" }, class: "list-group-item list-group-item-action border-0 px-0 py-1 text-primary small" %>
                               <% else %>
-                                <%= display_name %>
+                                <span class="list-group-item border-0 px-0 py-1 small text-dark"><%= display_name %></span>
                               <% end %>
-                            </li>
-                          <% end %>
-                          <% if associated_records.empty? %>
-                            <li class="text-muted font-italic small">No related records found.</li>
-                          <% end %>
-                          <% if @record.send(assoc.name).count > 5 %>
-                            <li class="mt-1 small text-primary font-weight-bold">
-                              ... and <%= @record.send(assoc.name).count - 5 %> more
-                            </li>
-                          <% end %>
-                        </ul>
+                            <% end %>
+                            <% if associated_records.empty? %>
+                              <div class="py-2 text-muted fst-italic small"><%= t('zen_admin.ui.no_related_records') %></div>
+                            <% end %>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                <% end %>
+                  <% end %>
+                </div>
               </div>
             <% end %>
           </div>
-          <div class="modal-footer justify-content-between">
-            <button type="button" class="btn btn-default" data-action="modal#close">Close</button>
-            <%= form.submit class: "btn btn-primary" %>
+
+          <% # Modal Footer - 固定在底部 %>
+          <div class="modal-footer bg-light p-4 border-top-0 flex-shrink-0">
+            <button type="button" class="btn btn-link text-secondary text-decoration-none fw-bold me-auto" data-action="modal#close"><%= t('zen_admin.ui.cancel') %></button>
+            <%= form.submit t('zen_admin.ui.save'), class: "btn btn-primary px-5 py-2 fw-bold shadow-sm rounded-pill" %>
           </div>
         <% end %>
       </div>
     </div>
   </div>
+  
+  <style>
+    .dropzone-area:hover { border-color: var(--primary-color) !important; background-color: #f0f7ff !important; }
+    .form-control:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 0.25rem rgba(22, 93, 255, 0.1); }
+    .btn-white { background: #fff; }
+    .btn-white:hover { background-color: #f8f9fa; }
+    .form-control-lg, .form-select-lg { border-radius: 0.6rem; }
+    .cursor-pointer { cursor: pointer; }
+
+    /* Modern Radio Group (Segmented Control) */
+    .zen-radio-group { background: #f2f3f5; padding: 4px; border-radius: 10px; display: inline-flex !important; border: 1px solid #e5e6eb; gap: 2px !important; }
+    .zen-radio-input { display: none; }
+    .zen-radio-label { display: block; padding: 8px 24px; cursor: pointer; border-radius: 8px; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); margin-bottom: 0; font-size: 0.9rem; font-weight: 600; color: #4e5969; user-select: none; }
+    .zen-radio-input:checked + .zen-radio-label { background: #ffffff; color: var(--primary-color); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+
+    /* Tom Select Ant Design Overhaul */
+    .ts-wrapper.zen-ts-wrapper { min-height: 44px; border-radius: 8px; }
+    .ts-wrapper.zen-ts-wrapper.form-control { padding: 4px 12px !important; }
+    .ts-wrapper.zen-ts-wrapper .ts-control { border: none !important; padding: 0 !important; display: flex !important; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .ts-wrapper.zen-ts-wrapper.focus .ts-control { box-shadow: none !important; }
+    .ts-wrapper.zen-ts-wrapper.focus { border-color: var(--primary-color) !important; box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.1) !important; }
+    
+    .ts-wrapper.multi .ts-control > div { background: #f5f5f5 !important; border: 1px solid #f0f0f0 !important; color: #262626 !important; border-radius: 4px !important; padding: 2px 8px !important; margin: 0 !important; font-size: 14px !important; font-weight: 400 !important; display: inline-flex !important; align-items: center; }
+    .ts-wrapper.multi .ts-control > div .remove { border-left: none !important; margin-left: 4px !important; opacity: 0.45 !important; color: inherit !important; }
+    .ts-wrapper.multi .ts-control > div .remove:hover { opacity: 1 !important; color: #f5222d !important; }
+    .ts-dropdown { border-radius: 8px !important; box-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.08) !important; border: 1px solid #f0f0f0 !important; margin-top: 4px !important; }
+    .ts-dropdown .option.active { background-color: #f5f5f5 !important; color: var(--primary-color) !important; }
+  </style>
 <% end %>

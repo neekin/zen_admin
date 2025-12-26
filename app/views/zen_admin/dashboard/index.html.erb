@@ -15,7 +15,7 @@
     <ul style="padding-left: 20px;">
       <% ZenAdmin::Registry.instance.all.each do |resource| %>
         <li style="margin-bottom: 5px;">
-          <%= link_to resource.model.name, ui_resources_path(resource.name), style: "color: #3498db; text-decoration: none; font-weight: bold;" %>
+          <%= link_to resource.model.name, ui_resource_index_path(resource.name), style: "color: #3498db; text-decoration: none; font-weight: bold;" %>
           <span style="color: #999; font-size: 0.9em;">(<%= resource.name %>)</span>
         </li>
       <% end %>

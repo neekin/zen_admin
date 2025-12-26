@@ -5,17 +5,16 @@ Gem::Specification.new do |spec|
   spec.version     = ZenAdmin::VERSION
   spec.authors     = [ "Nee Kin" ]
   spec.email       = [ "njgzs@126.com" ]
-  spec.homepage    = "TODO"
-  spec.summary     = "TODO: Summary of ZenAdmin."
-  spec.description = "TODO: Description of ZenAdmin."
+  spec.homepage    = "https://github.com/neekin/zen_admin"
+  spec.summary     = "A lightweight, flexible, and automated Rails admin engine."
+  spec.description = "ZenAdmin is a Rails engine that provides automatic resource registration, a modern Admin UI based on Bootstrap 5, a built-in RBAC system, and flexible support for custom bulk and member actions."
 
-  # Prevent pushing this gem to RubyGems.org. To allow pushes either set the "allowed_push_host"
-  # to allow pushing to a single host or delete this section to allow pushing to any host.
-  spec.metadata["allowed_push_host"] = "TODO: Set to 'http://mygemserver.com'"
+  # Uncomment to allow pushing to any host
+  # spec.metadata["allowed_push_host"] = "https://rubygems.org"
 
   spec.metadata["homepage_uri"] = spec.homepage
-  spec.metadata["source_code_uri"] = "TODO: Put your gem's public repo URL here."
-  spec.metadata["changelog_uri"] = "TODO: Put your gem's CHANGELOG.md URL here."
+  spec.metadata["source_code_uri"] = spec.homepage
+  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
 
   spec.files = Dir.chdir(File.expand_path(__dir__)) do
     Dir["{app,config,db,lib}/**/*", "MIT-LICENSE", "Rakefile", "README.md"]
@@ -25,4 +24,8 @@ Gem::Specification.new do |spec|
   spec.add_dependency "turbo-rails"
   spec.add_dependency "stimulus-rails"
   spec.add_dependency "importmap-rails"
+  spec.add_dependency "kaminari"
+  spec.add_dependency "pundit"
+  spec.add_dependency "bcrypt", "~> 3.1.7"
+  spec.add_dependency "ransack"
 end

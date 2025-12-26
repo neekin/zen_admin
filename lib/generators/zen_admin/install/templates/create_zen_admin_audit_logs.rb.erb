@@ -1,0 +1,18 @@
+class CreateZenAdminAuditLogs < ActiveRecord::Migration[<%= ActiveRecord::Migration.current_version %>]
+  def change
+    create_table :zen_admin_audit_logs do |t|
+      t.string :admin_user_id
+      t.string :admin_username
+      t.string :resource_type
+      t.string :resource_id
+      t.string :action
+      t.text   :note
+      t.json   :changes_data
+      t.string :ip_address
+      t.string :user_agent
+      t.datetime :created_at
+    end
+    add_index :zen_admin_audit_logs, [:resource_type, :resource_id]
+    add_index :zen_admin_audit_logs, :admin_user_id
+  end
+end

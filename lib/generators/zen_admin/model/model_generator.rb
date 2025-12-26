@@ -18,63 +18,47 @@ module ZenAdmin
         path = File.join("app/models", class_path, "#{file_name}.rb")
         
         if File.exist?(path)
-          # Gather attributes for generation
-          attrs = derived_attributes
-
-          list_config = attrs.map { |a| "    field :#{a.name}" }.join("\n")
-          form_config = attrs.map { |a| "    field :#{a.name}, type: :#{a.type}" }.join("\n")
-
-          # Fallback if no attributes found
-          if list_config.empty?
-            list_config = "    # field :name\n    # field :created_at"
-            form_config = "    # field :name, type: :string"
-          end
+          @attrs = derived_attributes
+          
+          # 渲染模板
+          template_path = File.expand_path("templates/zen_admin_config.rb.erb", __dir__)
+          config_content = ERB.new(File.read(template_path), trim_mode: '-').result(binding)
 
           inject_into_class path, class_name do
-            indent(<<-RUBY, 2)
-zen_admin do |resource|
-  resource.menu label: "#{class_name.pluralize.titleize}", visible: true
-
-  resource.list do
-#{list_config}
-  end
-
-  resource.form do
-#{form_config}
-  end
-end
-            RUBY
+            config_content
           end
-          say "Added ZenAdmin configuration to #{class_name}", :green
+          
+          say "Successfully integrated ZenAdmin DSL into #{class_name}", :green
         else
-          say "Something went wrong. Model file #{path} still not found.", :red
+          say "Error: Model file #{path} not found.", :red
         end
       end
 
       private
 
+      # 获取模型属性，用于自动填充 list/form
       def derived_attributes
         if attributes.any?
           attributes
         else
-          # Try to introspect the existing model
           begin
-            # We need to load the Rails environment to constantize
+            # 尝试从数据库加载（如果模型已存在）
             klass = class_name.safe_constantize
             if klass && klass < ActiveRecord::Base
-              # Filter out standard columns and try to be smart
-              columns = klass.columns.reject { |c| %w[id created_at updated_at].include?(c.name) }
-              columns.map do |c|
-                Rails::Generators::GeneratedAttribute.new(c.name, c.type.to_s)
-              end
+              columns = klass.columns.reject { |c| %w[id created_at updated_at deleted_at].include?(c.name) }
+              columns.map { |c| Rails::Generators::GeneratedAttribute.new(c.name, c.type.to_s) }
             else
               []
             end
-          rescue => e
-            say "Could not introspect model #{class_name}: #{e.message}", :yellow
+          rescue
             []
           end
         end
+      end
+
+      # 内部绑定使用的变量
+      def attrs
+        @attrs || []
       end
     end
   end

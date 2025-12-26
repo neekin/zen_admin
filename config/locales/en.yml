@@ -1,0 +1,107 @@
+en:
+  zen_admin:
+    ui:
+      search: "Search"
+      show_limit: "Show"
+      items_per_page: "items"
+      no_data: "No records found."
+      list_suffix: "List"
+      actions: "Actions"
+      confirm_delete: "Are you sure you want to delete this?"
+      confirm_bulk_delete: "Are you sure you want to delete the selected {count} items?"
+      select_all: "Select All"
+      close: "Close"
+      save: "Save"
+      cancel: "Cancel"
+      errors: "Errors!"
+      related_records: "Related Records"
+      no_related_records: "No related records found."
+      click_to_upload: "Click to upload %{field}"
+      change_image: "Click to change image"
+      multi_select_help: "Hold Ctrl (or Command) to select multiple items"
+    actions:
+      new: "Add %{resource}"
+      view: "View"
+      edit: "Edit"
+      delete: "Delete"
+      bulk_delete: "Bulk Delete"
+      copy: "Copy"
+      restore: "Restore"
+      move_to_trash: "Move to Trash"
+    messages:
+      created: "Successfully created %{resource}."
+      updated: "Successfully updated %{resource}."
+      destroyed: "Successfully deleted %{resource}."
+      bulk_destroyed: "Successfully deleted %{count} records."
+      restored: "Successfully restored %{resource}."
+      moved_to_trash: "Moved %{resource} to trash."
+    
+    builtin:
+      assets: "Asset Library"
+      attachments: "System Attachments"
+      attachment_info: "This list contains all attachments automatically associated via ActiveStorage (e.g., rich text illustrations)."
+
+    models:
+      active_storage/attachment:
+        one: "Attachment"
+        other: "Attachments"
+        fields:
+          id: "Preview"
+          record_type: "Record Type"
+          name: "Field Name"
+          blob_filename: "Filename"
+          blob_id: "Copy Link"
+          record: "Record"
+          blob: "Blob"
+      asset:
+        one: "Asset"
+        other: "Assets"
+        fields:
+          file: "Preview"
+          name: "Name/Note"
+          id: "Copy Link"
+          created_at: "Created At"
+      user:
+        one: "User"
+        other: "Users"
+        fields:
+          username: "Username"
+          password: "Password"
+          roles: "Roles"
+          created_at: "Created At"
+      role:
+        one: "Role"
+        other: "Roles"
+        fields:
+          name: "Role Name"
+          code: "Code"
+          permissions: "Permissions"
+          permission_ids: "Permission Assignment"
+      permission:
+        one: "Permission"
+        other: "Permissions"
+        fields:
+          name: "Permission Name"
+          code: "Identifier"
+      audit_log:
+        one: "Audit Log"
+        other: "Audit Logs"
+        fields:
+          admin_username: "Operator"
+          resource_type: "Resource"
+          resource_id: "ID"
+          action: "Action"
+          created_at: "Time"
+          changes_data: "Changes"
+          ip_address: "IP Address"
+      trash_item:
+        one: "Trash Item"
+        other: "Trash Items"
+
+  views:
+    pagination:
+      first: "First"
+      last: "Last"
+      previous: "Prev"
+      next: "Next"
+      truncate: "..."

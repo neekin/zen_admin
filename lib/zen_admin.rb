@@ -6,6 +6,10 @@ require "zen_admin/registry"
 require "zen_admin/schema"
 require "zen_admin/registerable"
 require "zen_admin/link_registerable"
+require "zen_admin/authenticatable"
+require "kaminari"
+require "pundit"
+require "ransack"
 
 module ZenAdmin
   class << self
@@ -23,8 +27,8 @@ module ZenAdmin
       Registry.instance.register(resource)
     end
 
-    def register_link(label, path, icon: "fas fa-link", visible: true, position: 10)
-      Registry.instance.register_link(label, path, icon: icon, visible: visible, position: position)
+    def register_link(label, path, icon: "fas fa-link", visible: true, position: 10, permission: nil)
+      Registry.instance.register_link(label, path, icon: icon, visible: visible, position: position, permission: permission)
     end
   end
 end
@@ -35,6 +39,11 @@ ActiveSupport.on_load(:active_record) do
 end
 
 # Auto-include in ActionController::Base
+
 ActiveSupport.on_load(:action_controller) do
+
   include ZenAdmin::LinkRegisterable
+
+  include ZenAdmin::Authenticatable
+
 end

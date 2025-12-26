@@ -1,0 +1,57 @@
+class CreateZenAdminRbac < ActiveRecord::Migration[<%= ActiveRecord::Migration.current_version %>]
+  def change
+    # 1. 用户表
+    create_table :zen_admin_users do |t|
+      t.string :username, null: false
+      t.string :password_digest, null: false
+      t.timestamps
+    end
+    add_index :zen_admin_users, :username, unique: true
+
+    # 2. 角色表
+    create_table :zen_admin_roles do |t|
+      t.string :name, null: false
+      t.string :code, null: false
+      t.timestamps
+    end
+    add_index :zen_admin_roles, :name, unique: true
+    add_index :zen_admin_roles, :code, unique: true
+
+    # 3. 权限表
+    create_table :zen_admin_permissions do |t|
+      t.string :name, null: false
+      t.string :code, null: false
+      t.timestamps
+    end
+    add_index :zen_admin_permissions, :code, unique: true
+
+    # 4. 用户与角色的多对多中间表
+    create_table :zen_admin_users_roles, id: false do |t|
+      t.belongs_to :user, null: false, foreign_key: { to_table: :zen_admin_users }
+      t.belongs_to :role, null: false, foreign_key: { to_table: :zen_admin_roles }
+    end
+    add_index :zen_admin_users_roles, [:user_id, :role_id], unique: true
+
+    # 5. 角色与权限的多对多中间表
+    create_table :zen_admin_roles_permissions, id: false do |t|
+      t.belongs_to :role, null: false, foreign_key: { to_table: :zen_admin_roles }
+      t.belongs_to :permission, null: false, foreign_key: { to_table: :zen_admin_permissions }
+    end
+    add_index :zen_admin_roles_permissions, [:role_id, :permission_id], unique: true
+
+    # 6. 审计日志表
+    create_table :zen_admin_audit_logs do |t|
+      t.string :admin_user_id # 支持硬编码或数据库用户
+      t.string :admin_username
+      t.string :resource_type
+      t.string :resource_id
+      t.string :action
+      t.json   :changes_data
+      t.string :ip_address
+      t.string :user_agent
+      t.datetime :created_at
+    end
+    add_index :zen_admin_audit_logs, [:resource_type, :resource_id]
+    add_index :zen_admin_audit_logs, :admin_user_id
+  end
+end

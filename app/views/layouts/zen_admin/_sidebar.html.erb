@@ -6,13 +6,18 @@
 
   <!-- Sidebar -->
   <div class="sidebar">
-    <!-- Sidebar user panel (optional) -->
-    <div class="user-panel mt-3 pb-3 mb-3 d-flex">
+    <!-- Sidebar user panel -->
+    <div class="user-panel mt-3 pb-3 mb-3 d-flex align-items-center">
       <div class="image">
-        <img src="https://ui-avatars.com/api/?name=Admin&background=random" class="img-circle elevation-2" alt="User Image">
+        <img src="https://ui-avatars.com/api/?name=<%= current_admin_user.username %>&background=random" class="img-circle elevation-2" alt="User Image">
       </div>
-      <div class="info">
-        <a href="#" class="d-block">Administrator</a>
+      <div class="info flex-grow-1">
+        <a href="#" class="d-block text-truncate"><%= current_admin_user.username %></a>
+      </div>
+      <div class="logout-btn pr-3">
+        <%= link_to zen_admin.logout_path, data: { turbo_method: :delete }, class: "text-danger", title: "退出登录" do %>
+          <i class="fas fa-sign-out-alt"></i>
+        <% end %>
       </div>
     </div>
 
@@ -30,30 +35,85 @@
         <li class="nav-header">MENU</li>
 
         <% ZenAdmin::Registry.instance.menu_items.each do |item| %>
-          <% if item[:type] == :resource %>
-            <% resource = item[:object] %>
-            <li class="nav-item">
-              <a href="<%= zen_admin.ui_resources_path(resource.name) %>" class="nav-link <%= 'active' if params[:resource_name] == resource.name %>">
-                <i class="nav-icon <%= (resource.respond_to?(:menu_options) && resource.menu_options[:icon]) || 'fas fa-circle' %>"></i>
+          <% if item[:type] == :group %>
+            <li class="nav-item" data-controller="menu-group">
+              <a href="#" class="nav-link" data-action="click->menu-group#toggle">
+                <i class="nav-icon fas fa-folder"></i>
                 <p>
-                  <%= (resource.respond_to?(:menu_options) && resource.menu_options[:label]) || resource.model_name.pluralize %>
+                  <%= item[:label] %>
+                  <i class="right fas fa-angle-left"></i>
                 </p>
               </a>
+              <ul class="nav nav-treeview" data-menu-group-target="treeview" style="display: none;">
+                <% item[:items].each do |sub_item| %>
+                  <% if sub_item[:type] == :resource %>
+                    <% resource = sub_item[:object] %>
+                    <% if current_admin_user.can?("#{resource.name}:index") %>
+                      <li class="nav-item">
+                        <a href="<%= zen_admin.ui_resource_index_path(resource.name) %>" class="nav-link <%= 'active' if params[:resource_name] == resource.name %>">
+                          <i class="nav-icon <%= resource.menu_options[:icon] || 'far fa-circle' %>"></i>
+                          <p>
+                            <% 
+                              menu_label = resource.menu_options[:label]
+                              label = if menu_label.present?
+                                menu_label.is_a?(Symbol) ? t(menu_label) : menu_label
+                              else
+                                resource.label_plural
+                              end
+                            %>
+                            <%= label %>
+                          </p>
+                        </a>
+                      </li>
+                    <% end %>
+                  <% elsif sub_item[:type] == :link %>
+                    <% link = sub_item[:object] %>
+                    <% if link[:permission].blank? || current_admin_user.can?(link[:permission]) %>
+                      <li class="nav-item">
+                        <a href="<%= link[:path] %>" class="nav-link">
+                          <i class="nav-icon <%= link[:icon] %>"></i>
+                          <p><%= link[:label] %></p>
+                        </a>
+                      </li>
+                    <% end %>
+                  <% end %>
+                <% end %>
+              </ul>
             </li>
+          <% elsif item[:type] == :resource %>
+            <% resource = item[:object] %>
+            <% if current_admin_user.can?("#{resource.name}:index") %>
+              <li class="nav-item">
+                <a href="<%= zen_admin.ui_resource_index_path(resource.name) %>" class="nav-link <%= 'active' if params[:resource_name] == resource.name %>">
+                  <i class="nav-icon <%= resource.menu_options[:icon] || 'fas fa-circle' %>"></i>
+                  <p>
+                    <% 
+                      menu_label = resource.menu_options[:label]
+                      label = if menu_label.present?
+                        menu_label.is_a?(Symbol) ? t(menu_label) : menu_label
+                      else
+                        resource.label_plural
+                      end
+                    %>
+                    <%= label %>
+                  </p>
+                </a>
+              </li>
+            <% end %>
           <% else %>
             <% link = item[:object] %>
-            <li class="nav-item">
-              <a href="<%= link[:path] %>" class="nav-link">
-                <i class="nav-icon <%= link[:icon] %>"></i>
-                <p><%= link[:label] %></p>
-              </a>
-            </li>
+            <% if link[:permission].blank? || current_admin_user.can?(link[:permission]) %>
+              <li class="nav-item">
+                <a href="<%= link[:path] %>" class="nav-link">
+                  <i class="nav-icon <%= link[:icon] %>"></i>
+                  <p><%= link[:label] %></p>
+                </a>
+              </li>
+            <% end %>
           <% end %>
         <% end %>
 
       </ul>
     </nav>
-    <!-- /.sidebar-menu -->
   </div>
-  <!-- /.sidebar -->
 </aside>

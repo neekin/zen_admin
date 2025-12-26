@@ -1,39 +1,282 @@
-<% content_for :title, @resource.model.name.pluralize %>
-<% content_for :breadcrumb do %>
-  <li class="breadcrumb-item active"><%= @resource.model.name.pluralize %></li>
+<% 
+  resource_label = @resource.try(:label) || @resource.model.model_name.human
+  resource_label_plural = @resource.try(:label_plural) || @resource.model.model_name.human.pluralize
+%>
+
+<% content_for :title, params[:scope].to_s == 'trash' ? "回收站: #{resource_label_plural}" : "#{resource_label_plural} #{t('zen_admin.ui.list_suffix')}" %>
+
+<% content_for :page_actions do %>
+  <div class="d-flex align-items-center gap-3">
+    <% if params[:scope].to_s == 'trash' %>
+      <%= link_to ui_resource_index_path(@resource.name), class: 'btn btn-outline-secondary btn-sm shadow-sm' do %>
+        <i class="fas fa-arrow-left me-1"></i> 返回列表
+      <% end %>
+    <% else %>
+      <% if @resource.actions.include?(:new) %>
+        <%= link_to new_ui_resource_path(@resource.name), class: 'btn btn-primary btn-sm shadow-sm', data: { turbo_frame: "modal" } do %>
+          <i class="fas fa-plus me-1"></i> <%= t('zen_admin.actions.new', resource: resource_label) %>
+        <% end %>
+      <% end %>
+      
+      <span class="mx-1"></span>
+
+      <% if @resource.try(:soft_delete) %>
+        <%= link_to ui_resource_index_path(@resource.name, scope: 'trash'), class: 'btn btn-outline-secondary btn-sm shadow-sm' do %>
+          <i class="fas fa-trash-alt me-1"></i> 回收站
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
 <% end %>
 
-<div class="card">
-  <div class="card-header">
-    <h3 class="card-title">List of <%= @resource.model.name.pluralize %></h3>
-    <div class="card-tools">
-      <%= link_to ui_resource_new_path(@resource.name), class: 'btn btn-primary btn-sm', data: { turbo_frame: "modal" } do %>
-        <i class="fas fa-plus"></i> New <%= @resource.model.name %>
+<% # 高级筛选面板 (折叠抽屉) %>
+<% if @resource.try(:filter_fields).present? && params[:scope].to_s != 'trash' %>
+  <div class="collapse <%= 'show' if params[:q].present? %>" id="advancedFilter">
+    <div class="card card-body bg-white border-0 shadow-sm mb-4 py-4 rounded-3">
+      <h6 class="fw-bold text-dark mb-3 d-flex align-items-center">
+        <i class="fas fa-filter text-primary me-2"></i> 高级筛选条件
+      </h6>
+      <%= form_with url: ui_resource_index_path(@resource.name), method: :get, data: { turbo_frame: "_top" } do |f| %>
+        <%= hidden_field_tag :keyword, params[:keyword] %>
+        <%= hidden_field_tag :sort, params[:sort] %>
+        <div class="row g-3">
+          <% @resource.filter_fields.each do |filter| %>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold text-muted text-uppercase mb-1"><%= filter.label %></label>
+              <% case filter.type.to_sym %>
+              <% when :string, :text %>
+                <input type="text" name="q[<%= filter.name %>_cont]" value="<%= params.dig(:q, "#{filter.name}_cont") %>" class="form-control form-control-sm" placeholder="搜索关键字...">
+              <% when :select %>
+                <% coll = filter.options[:collection] %>
+                <% coll = coll.call if coll.respond_to?(:call) %>
+                <select name="q[<%= filter.name %>_eq]" class="form-select form-select-sm">
+                  <option value="">全部</option>
+                  <% Array(coll).each do |lbl, val| %>
+                    <option value="<%= val %>" <%= 'selected' if params.dig(:q, "#{filter.name}_eq").to_s == val.to_s %>><%= lbl %></option>
+                  <% end %>
+                </select>
+              <% when :date_range %>
+                <div class="input-group input-group-sm">
+                  <input type="date" name="q[<%= filter.name %>_gteq]" value="<%= params.dig(:q, "#{filter.name}_gteq") %>" class="form-control">
+                  <span class="input-group-text bg-light border-0">至</span>
+                  <input type="date" name="q[<%= filter.name %>_lteq]" value="<%= params.dig(:q, "#{filter.name}_lteq") %>" class="form-control">
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+          <div class="col-12 mt-4 pt-2 border-top d-flex justify-content-end gap-2">
+            <a href="<%= ui_resource_index_path(@resource.name) %>" class="btn btn-link btn-sm text-secondary text-decoration-none">重置</a>
+            <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm fw-bold">立即筛选</button>
+          </div>
+        </div>
       <% end %>
     </div>
   </div>
-  <!-- /.card-header -->
-  <div class="card-body p-0">
-    <table class="table table-striped table-hover">
-      <thead>
-        <tr>
-          <% @resource.list_fields.each do |field| %>
-            <th><%= field.name.to_s.humanize %></th>
+<% end %>
+
+<% # 快捷页签 (仅在正常列表且定义了 scopes 时显示) %>
+<% if @available_scopes.present? && @available_scopes.any? && params[:scope].to_s != 'trash' %>
+  <div class="mb-3">
+    <ul class="nav nav-pills zen-scope-pills p-1 bg-light rounded-pill d-inline-flex border">
+      <% @available_scopes.each do |s| %>
+        <% 
+          is_active = (@active_scope_name == s[:name]) 
+          # 生成链接，保留除 scope_name 以外的所有搜索和排序参数
+          scope_path = ui_resource_index_path(@resource.name, params.to_unsafe_h.merge(scope_name: s[:name]).except(:page))
+        %>
+        <li class="nav-item">
+          <%= link_to scope_path, class: "nav-link rounded-pill py-1 px-4 #{'active shadow-sm' if is_active}", data: { turbo_frame: "_top" } do %>
+            <%= s[:label].is_a?(Symbol) ? t(s[:label]) : s[:label] %>
           <% end %>
-          <th style="width: 150px">Actions</th>
-        </tr>
-      </thead>
-      <tbody id="resources_table_body">
-        <%= render partial: "row", collection: @records, as: :record %>
-        <% if @records.empty? %>
-          <tr>
-            <td colspan="<%= @resource.list_fields.count + 1 %>" class="text-center text-muted">
-              No records found.
-            </td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
+        </li>
+      <% end %>
+    </ul>
   </div>
-  <!-- /.card-body -->
+<% end %>
+
+<div class="card card-outline <%= params[:scope].to_s == 'trash' ? 'card-danger' : 'card-primary' %> shadow-sm" data-controller="bulk-actions">
+  <div class="card-header border-transparent d-flex align-items-center">
+    <div class="flex-grow-1">
+      <h3 class="card-title fw-bold mb-0" style="float: none !important;">
+        <%= params[:scope].to_s == 'trash' ? "回收站: #{resource_label_plural}" : "#{resource_label_plural} #{t('zen_admin.ui.list_suffix')}" %>
+      </h3>
+    </div>
+
+    <div class="card-tools ms-auto">
+      <div class="d-flex align-items-center gap-2">
+        <% if params[:scope].to_s == 'trash' %>
+          <%= link_to ui_resource_empty_trash_path(@resource.name), class: 'btn btn-danger btn-xs px-2 shadow-xs', data: { turbo_method: :delete, turbo_confirm: '确定要彻底删除回收站内的所有数据吗？此操作不可撤销。' } do %>
+            <i class="fas fa-eraser me-1"></i> 清空回收站
+          <% end %>
+        <% end %>
+
+        <% is_super = current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin? %>
+        <% can_destroy = is_super || ZenAdmin::ResourcePolicy.new(current_admin_user, @resource.model).destroy? %>
+        
+        <div class="btn-group shadow-xs">
+          <% unless params[:scope].to_s == 'trash' %>
+            <% ( @resource.batch_actions.is_a?(Hash) ? @resource.batch_actions : {} ).each do |name, config| %>
+              <% # 核心权限判定：检查 superadmin 或 具体的 resource:action 权限 %>
+              <% next unless is_super || current_admin_user.can?("#{@resource.name}:#{name}") %>
+              <% next if name == :delete && !can_destroy %>
+              
+              <button type="button" 
+                      class="btn btn-outline-<%= config[:type] == :danger ? 'danger' : (config[:type] == :success ? 'success' : 'secondary') %> btn-xs px-2" 
+                      data-bulk-actions-target="actionButton" 
+                      data-action="click->bulk-actions#submit"
+                      data-action-name="<%= name %>"
+                      data-confirm="<%= config[:confirm] %>"
+                      data-url="<%= if config[:url].is_a?(Symbol); main_app.respond_to?(config[:url]) ? main_app.send(config[:url]) : config[:url]; elsif config[:url].is_a?(Hash); main_app.url_for(config[:url]); else; config[:url]; end %>"
+                      disabled>
+                <i class="fas fa-<%= name == :delete ? 'trash-alt' : 'bolt' %> me-1"></i>
+                <%= config[:label].is_a?(Symbol) ? t(config[:label]) : config[:label] %>
+              </button>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="card-body p-0">
+    <div class="px-3 py-2 border-bottom bg-light">
+      <%= form_with url: ui_resource_index_path(@resource.name), method: :get, id: "search_form", data: { turbo_frame: "_top" } do |f| %>
+        <%= hidden_field_tag :sort, params[:sort] %>
+        <%= hidden_field_tag :scope, params[:scope] %>
+        <%= hidden_field_tag :limit, params[:limit] %>
+        
+        <div class="row g-2 align-items-center">
+          <div class="col">
+            <% if @resource.model.respond_to?(:ransack) %>
+              <div class="zen-search-container">
+                <i class="fas fa-search zen-search-icon"></i>
+                <input type="text" name="keyword" value="<%= params[:keyword] %>" class="form-control zen-search-input" placeholder="<%= t('zen_admin.ui.search') %>..." autocomplete="off">
+                <input type="submit" style="display: none;">
+              </div>
+            <% end %>
+          </div>
+
+          <div class="col-auto">
+            <% if @resource.try(:filter_fields).present? && params[:scope].to_s != 'trash' %>
+              <button class="btn btn-default btn-sm border shadow-xs" type="button" 
+                      data-bs-toggle="collapse" data-bs-target="#advancedFilter"
+                      data-toggle="collapse" data-target="#advancedFilter">
+                <i class="fas fa-filter text-muted me-1"></i> 筛选
+              </button>
+            <% end %>
+
+                          <% if @resource.try(:exportable) %>
+                            <%= link_to ui_resource_index_path(@resource.name, params.to_unsafe_h.merge(format: :csv)), 
+                                        class: 'btn btn-default btn-sm border shadow-xs',
+                                        data: { turbo: false } do %>
+                              <i class="fas fa-file-export text-muted me-1"></i> 导出
+                            <% end %>
+                          <% end %>          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <%= form_with url: ui_resource_bulk_action_path(@resource.name), method: :post, id: "bulk_action_form" do |f| %>
+      <input type="hidden" name="bulk_operation" id="bulk_operation_input" value="">
+      <div class="table-responsive">
+        <table class="table table-hover table-striped mb-0 align-middle">
+          <thead>
+            <tr class="bg-light align-middle">
+              <% if @resource.batch_actions.is_a?(Hash) && @resource.batch_actions.any? %>
+                <th style="width: 50px; min-width: 50px;" class="text-center py-3">
+                  <% if @records.any? %>
+                    <div class="d-inline-flex align-items-center justify-content-center" style="vertical-align: top;">
+                      <input type="checkbox" class="form-check-input m-0" id="checkAll" data-bulk-actions-target="selectAll" data-action="change->bulk-actions#toggleAll">
+                    </div>
+                  <% end %>
+                </th>
+              <% end %>
+              <% @resource.list_fields.each do |field| %>
+                <th class="fw-bold py-3 text-nowrap text-center">
+                  <div class="d-inline-flex align-items-center justify-content-center w-100" style="vertical-align: top;">
+                    <% if field.options[:sortable] %>
+                      <% current_dir = current_sort_direction(field.name) %>
+                      <a href="<%= sort_url(field.name) %>" class="d-inline-flex align-items-center justify-content-center text-decoration-none text-dark small" data-turbo-frame="_top">
+                        <span><%= field.label %></span>
+                        <span class="ms-2"><i class="fas fa-sort-<%= current_dir == 'asc' ? 'amount-down-alt' : (current_dir == 'desc' ? 'amount-down' : 'sort') %> <%= current_dir ? 'text-primary' : 'text-muted opacity-50' %>" style="font-size: 0.8rem;"></i></span>
+                      </a>
+                    <% else %>
+                      <span class="small"><%= field.label %></span>
+                    <% end %>
+                  </div>
+                </th>
+              <% end %>
+              <th class="fw-bold py-3 text-center">
+                <div class="d-inline-flex align-items-center justify-content-center w-100" style="vertical-align: top;">
+                  <span class="small"><%= t('zen_admin.ui.actions') %></span>
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="resources_table_body">
+            <%= render partial: "row", collection: @records, as: :record %>
+            <% if @records.empty? %>
+              <tr>
+                <td colspan="<%= @resource.list_fields.count + (@resource.batch_actions.is_a?(Hash) && @resource.batch_actions.any? ? 2 : 1) %>" class="text-center py-5 text-muted">
+                  <i class="fas fa-inbox fa-2x mb-2 d-block opacity-25"></i>
+                  <%= t('zen_admin.ui.no_data') %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="card-footer bg-white py-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center">
+      <div class="text-muted small mb-2 mb-md-0">
+        <%= page_entries_info @records %>
+      </div>
+      
+      <div class="d-flex align-items-center">
+        <div class="zen-pagination pagination-sm me-4">
+          <%= paginate @records %>
+        </div>
+
+        <% # 智能显示页容量选择 (仅当总数 > 10 时) %>
+        <% if @records.total_count > 10 %>
+          <div class="d-flex align-items-center ms-2 border-start ps-4">
+            <span class="text-muted small me-2 text-nowrap"><%= t('zen_admin.ui.show_limit') %></span>
+            <form action="<%= request.path %>" method="get" class="d-inline" data-turbo-frame="_top">
+              <% # 复制当前所有搜索参数 %>
+              <% (params.to_unsafe_h.except(:controller, :action, :limit, :page)).each do |k, v| %>
+                <% if v.is_a?(Hash) %>
+                  <% v.each { |sk, sv| %> <input type="hidden" name="<%= k %>[<%= sk %>]" value="<%= sv %>"> <% } %>
+                <% else %>
+                  <input type="hidden" name="<%= k %>" value="<%= v %>">
+                <% end %>
+              <% end %>
+              <select name="limit" class="form-select form-select-sm" style="width: auto; height: 31px;" onchange="this.form.submit()">
+                <%= options_for_select([10, 25, 50, 100], selected: params[:limit] || 10) %>
+              </select>
+            </form>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
 </div>
+
+<style>
+  .btn-xs { padding: 0.125rem 0.25rem; font-size: 0.75rem; border-radius: 0.15rem; }
+  .card-outline.card-primary { border-top: 3px solid var(--primary-color); }
+  .table thead th { border-bottom: 2px solid #dee2e6; }
+  
+  /* 搜索框美化 */
+  .zen-search-container { position: relative; width: 200px; transition: all 0.3s ease; }
+  .zen-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #86909c; z-index: 5; font-size: 0.85rem; pointer-events: none; }
+  .zen-search-input { padding-left: 34px !important; padding-right: 12px !important; border-radius: 20px !important; background-color: #f2f3f5 !important; border: 1px solid transparent !important; height: 34px !important; font-size: 0.85rem !important; transition: all 0.2s ease-in-out !important; width: 100% !important; }
+  .zen-search-input:focus { background-color: #fff !important; border-color: var(--primary-color) !important; box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.1) !important; }
+  .zen-search-container:focus-within { width: 240px; }
+
+  .form-check-input { cursor: pointer; width: 1.1rem; height: 1.1rem; margin: 0 !important; }
+  .table th .d-inline-flex, .table td .d-inline-flex { line-height: 1; height: 1.25rem; }
+  .shadow-xs { box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+</style>

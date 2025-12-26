@@ -1,0 +1,13 @@
+# ZenAdmin RBAC 初始数据
+puts "正在初始化 ZenAdmin RBAC 数据..."
+
+# 1. 创建基础权限 (可选，这里可以先空着让用户通过后台加)
+
+# 2. 创建超级管理员角色
+admin_role = ZenAdmin::Role.find_or_create_by!(code: "superadmin") do |r|
+  r.name = "超级管理员"
+end
+
+# 3. 如果有需要，可以给角色分配所有权限 (这里逻辑可以在后台手动操作，或写一个通配符逻辑)
+
+puts "ZenAdmin RBAC 数据初始化完成！"

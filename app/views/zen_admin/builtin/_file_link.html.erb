@@ -1,0 +1,22 @@
+<div class="input-group" data-controller="clipboard">
+  <input type="text" class="form-control" value="<%= url %>" readonly data-clipboard-target="input">
+  <div class="input-group-append">
+    <button class="btn btn-outline-primary" type="button" data-action="clipboard#copy">
+      <i class="fas fa-copy"></i> 复制链接
+    </button>
+  </div>
+</div>
+<div class="mt-3 text-center">
+  <% # 兼容 Attachment, Blob 和 Asset %>
+  <% blob = if @record.is_a?(ActiveStorage::Attachment)
+              @record.blob
+            elsif @record.respond_to?(:file) && @record.file.attached?
+              @record.file.blob
+            else
+              @record
+            end %>
+  <% if blob.is_a?(ActiveStorage::Blob) && blob.representable? %>
+    <% # 使用原图预览，避免产生变体记录 %>
+    <img src="<%= main_app.url_for(blob) %>" class="img-fluid rounded shadow-sm border" style="max-height: 600px;">
+  <% end %>
+</div>

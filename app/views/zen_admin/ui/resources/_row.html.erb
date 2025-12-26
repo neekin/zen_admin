@@ -1,16 +1,170 @@
-<tr id="<%= dom_id(record) %>">
-  <% @resource.list_fields.each do |field| %>
-    <td><%= record.send(field.name) %></td>
+<tr id="<%= dom_id(record) %>" class="align-middle">
+  <% if @resource.batch_actions.is_a?(Hash) && @resource.batch_actions.any? %>
+    <td style="width: 50px;" class="text-center py-2">
+      <% unless params[:scope] == 'trash' %>
+        <div class="d-inline-flex align-items-center justify-content-center" style="vertical-align: top;">
+          <input type="checkbox" name="ids[]" value="<%= record.id %>" class="form-check-input m-0" id="check_<%= dom_id(record) %>" data-bulk-actions-target="checkbox" data-action="change->bulk-actions#toggle">
+        </div>
+      <% end %>
+    </td>
   <% end %>
-  <td>
-    <%= link_to ui_resource_detail_path(@resource.name, record), class: 'btn btn-secondary btn-sm', data: { turbo_frame: "modal" } do %>
-      <i class="fas fa-eye"></i> View
-    <% end %>
-    <%= link_to ui_resource_edit_path(@resource.name, record), class: 'btn btn-info btn-sm', data: { turbo_frame: "modal" } do %>
-      <i class="fas fa-pencil-alt"></i> Edit
-    <% end %>
-    <%= link_to ui_resource_show_path(@resource.name, record), data: { turbo_method: :delete, turbo_confirm: "Are you sure?" }, class: 'btn btn-danger btn-sm' do %>
-      <i class="fas fa-trash"></i> Delete
-    <% end %>
+  
+  <% @resource.list_fields.each_with_index do |field, index| %>
+    <td class="py-2 text-center">
+      <div class="d-inline-flex align-items-center justify-content-center w-100" style="vertical-align: top; min-height: 24px;">
+        <% 
+          # 1. 获取原始值
+          value = if params[:scope] == 'trash' && record.is_a?(ZenAdmin::TrashItem)
+                    record.data[field.name.to_s]
+                  else
+                    record.send(field.name) rescue nil
+                  end
+          
+          # 2. 预处理显示文本 (Smart Mapping)
+          mapped_label = if field.options[:collection]
+            collection = field.options[:collection]
+            collection = collection.call if collection.respond_to?(:call)
+            mapping_item = collection.find { |l, v| v.to_s == value.to_s }
+            mapping_item ? mapping_item[0] : value
+          elsif (value.is_a?(ActiveRecord::Associations::CollectionProxy) || value.is_a?(Array)) && params[:scope] != 'trash'
+            # 正常模式下的多对多关联
+            value.first(5).map { |i| i.try(:name) || i.try(:title) || i.to_s }.join(", ")
+          elsif params[:scope] == 'trash' && value.is_a?(Array)
+            # 回收站模式下的 JSON 数组内容
+            value.first(5).map { |i| i.is_a?(Hash) ? (i["name"] || i["title"] || i["username"]) : i.to_s }.join(", ")
+          else
+            value
+          end
+        %>
+
+        <% # 3. 渲染引擎 %>
+        <% if field.options[:formatter] %>
+          <%= instance_exec(record, mapped_label, &field.options[:formatter]) %>
+        <% else %>
+          <% if value.is_a?(ActiveRecord::Associations::CollectionProxy) || (value.is_a?(Array) && !value.first.is_a?(Hash)) %>
+            <div class="d-flex flex-wrap gap-1" style="max-width: 300px;">
+              <% value.first(5).each do |item| %>
+                <span class="badge bg-info text-white" style="font-size: 0.7rem;"><%= item.try(:name) || item.try(:title) || item.to_s %></span>
+              <% end %>
+              <% if value.count > 5 %>
+                <span class="text-muted small">+<%= value.count - 5 %></span>
+              <% end %>
+            </div>
+            
+          <% elsif value.respond_to?(:attached?) %>
+            <% if value.attached? %>
+              <% if value.representable? %>
+                <div class="thumbnail shadow-xs border rounded bg-light cursor-pointer" 
+                     style="width: 32px; height: 32px; overflow: hidden;"
+                     data-action="click->layout#previewImage"
+                     data-preview-url="<%= main_app.url_for(value) %>">
+                  <%= image_tag main_app.rails_blob_path(value, only_path: true), style: "width: 100%; height: 100%; object-fit: cover;" %>
+                </div>
+              <% else %>
+                <% # 文件图标逻辑 %>
+                <div class="text-muted d-flex align-items-center">
+                  <i class="fas <%= case value.content_type
+                                   when /pdf/ then 'fa-file-pdf text-danger'
+                                   when /word|officedocument/ then 'fa-file-word text-primary'
+                                   when /excel|sheet/ then 'fa-file-excel text-success'
+                                   when /zip|compressed/ then 'fa-file-archive text-warning'
+                                   else 'fa-file-alt'
+                                   end %> fa-lg"></i>
+                  <span class="ms-2 small text-truncate d-inline-block" style="max-width: 80px;"><%= value.filename %></span>
+                </div>
+              <% end %>
+            <% else %>
+              <span class="text-muted small">-</span>
+            <% end %>
+
+          <% elsif value.is_a?(Time) || value.is_a?(DateTime) || value.is_a?(ActiveSupport::TimeWithZone) %>
+            <% 
+              tz = ZenAdmin.configuration.try(:time_zone) || Time.zone.name
+              display_time = value.in_time_zone(tz).strftime("%Y-%m-%d %H:%M")
+            %>
+            <span class="text-muted small"><%= display_time %></span>
+
+          <% else %>
+            <% if field.options[:truncate] && mapped_label.is_a?(String) %>
+              <span class="small text-secondary text-wrap" style="max-width: 250px; display: inline-block;">
+                <%= zen_highlight(truncate(mapped_label, length: field.options[:truncate]), params[:keyword]) %>
+              </span>
+            <% else %>
+              <span class="small">
+                <%= mapped_label.is_a?(String) ? zen_highlight(mapped_label, params[:keyword]) : mapped_label %>
+              </span>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    </td>
+  <% end %>
+
+  <td class="text-center py-2 text-nowrap">
+    <div class="d-flex align-items-center justify-content-center w-100">
+      <div class="btn-group btn-group-sm shadow-xs">
+        <% 
+          is_super = current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin? 
+        %>
+        <% if params[:scope] == 'trash' %>
+          <% if is_super || current_admin_user.can?("#{@resource.name}:index") %>
+            <%= link_to ui_resource_restore_path(@resource.name, record), class: 'btn btn-outline-success py-1 px-2', title: '还原', data: { turbo_method: :post, turbo_confirm: '确定要还原这条数据吗？' } do %>
+              <i class="fas fa-undo"></i>
+            <% end %>
+          <% end %>
+          <% if is_super || current_admin_user.can?("#{@resource.name}:destroy") %>
+            <%= link_to ui_resource_path(@resource.name, record, scope: 'trash'), class: 'btn btn-outline-danger py-1 px-2', title: '彻底删除', data: { turbo_method: :delete, turbo_confirm: '确定要彻底删除吗？此操作无法恢复。' } do %>
+              <i class="fas fa-times-circle"></i>
+            <% end %>
+          <% end %>
+        <% else %>
+          <% # 自定义单条操作按钮 (仅在正常列表显示) %>
+          <% ( @resource.try(:member_actions).is_a?(Hash) ? @resource.member_actions : {} ).each do |name, config| %>
+            <% # 权限判定 %>
+            <% next unless is_super || current_admin_user.can?("#{@resource.name}:#{name}") %>
+            
+            <% 
+              action_url = if config[:url].is_a?(Symbol)
+                params_to_add = { "ids[]" => record.id }
+                if respond_to?(config[:url])
+                  send(config[:url], params_to_add)
+                elsif main_app.respond_to?(config[:url])
+                  main_app.send(config[:url], params_to_add)
+                else
+                  config[:url].to_s
+                end
+              elsif config[:url].is_a?(Hash)
+                main_app.url_for(config[:url].merge(id: record.id, "ids[]" => record.id))
+              elsif config[:url].nil?
+                ui_resource_member_action_path(@resource.name, record, operation: name)
+              else
+                config[:url]
+              end
+            %>
+            <%= link_to action_url, class: "btn btn-outline-#{config[:type] == :default ? 'secondary' : (config[:type] == :success ? 'success' : config[:type])} py-1 px-2", title: config[:label], data: { turbo_method: :post, turbo_confirm: config[:confirm] } do %>
+              <% if config[:icon] %><i class="<%= config[:icon] %>"></i><% else %><%= config[:label] %><% end %>
+            <% end %>
+          <% end %>
+
+          <% if is_super || current_admin_user.can?("#{@resource.name}:show") %>
+            <%= link_to ui_resource_path(@resource.name, record), class: 'btn btn-outline-primary py-1 px-2', title: t('zen_admin.actions.view'), data: { turbo_frame: "modal" } do %>
+              <i class="fas fa-eye"></i>
+            <% end %>
+          <% end %>
+          
+          <% if (is_super || current_admin_user.can?("#{@resource.name}:update")) && (!record.respond_to?(:zen_admin_editable?) || record.zen_admin_editable?) %>
+            <%= link_to edit_ui_resource_path(@resource.name, record), class: 'btn btn-outline-info py-1 px-2', title: t('zen_admin.actions.edit'), data: { turbo_frame: "modal" } do %>
+              <i class="fas fa-pencil-alt"></i>
+            <% end %>
+          <% end %>
+          
+          <% if (is_super || current_admin_user.can?("#{@resource.name}:destroy")) && (!record.respond_to?(:zen_admin_deletable?) || record.zen_admin_deletable?) %>
+            <%= link_to ui_resource_path(@resource.name, record), data: { turbo_method: :delete, turbo_confirm: @resource.try(:soft_delete) ? '确定要移至回收站吗？' : t('zen_admin.ui.confirm_delete') }, class: 'btn btn-outline-danger py-1 px-2', title: t('zen_admin.actions.delete') do %>
+              <i class="fas fa-trash"></i>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
   </td>
 </tr>

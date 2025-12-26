@@ -1,0 +1,15 @@
+zh-CN:
+  zen_admin:
+    # 核心内置资源翻译
+    builtin:
+      assets: "文件资源库"
+      attachments: "系统自动附件"
+    
+    # 宿主应用业务模型翻译 (示例)
+    models:
+      # post:
+      #   one: "博客文章"
+      #   other: "文章管理"
+      #   fields:
+      #     title: "文章标题"
+      #     status: "发布状态"

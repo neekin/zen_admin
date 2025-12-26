@@ -1,0 +1,110 @@
+zh-CN:
+  zen_admin:
+    ui:
+      search: "搜索"
+      show_limit: "显示"
+      items_per_page: "条"
+      no_data: "暂无数据。"
+      list_suffix: "列表"
+      actions: "操作"
+      confirm_delete: "确认删除吗？"
+      confirm_bulk_delete: "确认删除选中的 {count} 条数据吗？"
+      select_all: "全选"
+      close: "关闭"
+      save: "保存"
+      cancel: "取消"
+      errors: "错误！"
+      related_records: "相关记录"
+      no_related_records: "暂无相关记录。"
+      click_to_upload: "点击上传 %{field}"
+      change_image: "点击更换预览图"
+      multi_select_help: "按住 Ctrl (或 Command) 可选择多个"
+    actions:
+      new: "新增 %{resource}"
+      view: "查看"
+      edit: "编辑"
+      delete: "删除"
+      bulk_delete: "批量删除"
+      copy: "复制"
+      restore: "还原"
+      move_to_trash: "移至回收站"
+    messages:
+      created: "成功创建了 %{resource}。"
+      updated: "成功更新了 %{resource}。"
+      destroyed: "成功删除了 %{resource}。"
+      bulk_destroyed: "成功批量删除了 %{count} 条记录。"
+      restored: "成功还原了 %{resource}。"
+      moved_to_trash: "已将 %{resource} 移至回收站。"
+    
+    # 内置核心资源定义
+    builtin:
+      assets: "文件资源库"
+      attachments: "系统自动附件"
+      attachment_info: "这里列出了系统中所有通过 ActiveStorage 自动关联的附件（如富文本插图等）。"
+
+    models:
+      # 映射 ActiveStorage 关联
+      active_storage/attachment:
+        one: "系统自动附件"
+        other: "系统自动附件"
+        fields:
+          id: "预览"
+          record_type: "所属模型"
+          name: "字段名"
+          blob_filename: "原始文件名"
+          blob_id: "复制链接"
+          record: "来源对象"
+          blob: "原始文件"
+      # 映射内置资产模型
+      asset:
+        one: "文件资源库"
+        other: "文件资源库"
+        fields:
+          file: "预览"
+          name: "文件名称/备注"
+          id: "复制链接"
+          created_at: "上传时间"
+      user:
+        one: "系统用户"
+        other: "系统用户"
+        fields:
+          username: "用户名"
+          password: "密码"
+          roles: "角色"
+          created_at: "创建时间"
+      role:
+        one: "角色管理"
+        other: "角色管理"
+        fields:
+          name: "角色名称"
+          code: "标识符"
+          permissions: "拥有权限"
+          permission_ids: "权限分配"
+      permission:
+        one: "权限点"
+        other: "权限点"
+        fields:
+          name: "权限名称"
+          code: "标识符"
+      audit_log:
+        one: "操作审计"
+        other: "操作审计"
+        fields:
+          admin_username: "操作员"
+          resource_type: "资源类型"
+          resource_id: "ID"
+          action: "操作"
+          created_at: "时间"
+          changes_data: "数据变更"
+          ip_address: "IP地址"
+      trash_item:
+        one: "回收站记录"
+        other: "回收站记录"
+
+  views:
+    pagination:
+      first: "首页"
+      last: "末页"
+      previous: "上一页"
+      next: "下一页"
+      truncate: "..."

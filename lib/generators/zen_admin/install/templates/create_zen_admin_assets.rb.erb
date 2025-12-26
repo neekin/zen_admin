@@ -1,0 +1,9 @@
+class CreateZenAdminAssets < ActiveRecord::Migration[<%= ActiveRecord::Migration.current_version %>]
+  def change
+    create_table :zen_admin_assets do |t|
+      t.string :name
+
+      t.timestamps
+    end
+  end
+end

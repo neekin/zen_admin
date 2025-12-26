@@ -1,0 +1,80 @@
+
+  # ZenAdmin 资源配置
+  zen_admin do |resource|
+    # 1. 基础信息配置
+    resource.label "<%= class_name %>", "<%= class_name.pluralize %>"
+    # group: 菜单分组名称，支持自动折叠
+    resource.menu label: "<%= class_name.pluralize.titleize %>", icon: "fas fa-circle", position: 10, visible: true, group: "应用管理"
+    
+    # 2. 功能特性开关
+    resource.enable_batch_actions  # 开启批量操作 (默认包含批量删除)
+    resource.exportable!           # 开启 CSV 导出功能
+    # resource.soft_delete = true  # 开启回收站 (默认开启，设为 false 则为物理删除)
+
+    # 3. 快捷页签 (Scopes)
+    # 静态页签示例 (支持 Ransack 查询语法: _eq, _cont, _gteq 等)
+    resource.scope :all, label: "全部", default: true
+    # resource.scope :recent, label: "最近一周", query: { created_at_gteq: 1.week.ago }
+    
+    # 动态页签示例 (从数据库加载)
+    # resource.scope do
+    #   Category.all.map { |cat| { name: "cat_#{cat.id}", label: cat.name, query: { category_id_eq: cat.id } } }
+    # end
+
+    # 4. 自定义批量操作 (Batch Actions)
+    # resource.batch_action :verify, label: "批量审核", type: :success, method: :bulk_verify_method
+    # resource.batch_action :archive, label: "批量归档", handler: ->(records) {
+    #   records.update_all(archived: true)
+    #   # 记录审计日志: zen_admin_audit(资源类, 动作名, note: 说明, changes: 数据)
+    #   zen_admin_audit(<%= class_name %>, "archive", note: "批量归档操作", changes: { ids: records.ids })
+    # }
+
+    # 5. 单条记录操作 (Member Actions)
+    # resource.member_action :copy, label: "复制", icon: "fas fa-copy", type: :info, method: :copy_instance_method
+    # resource.member_action :highlight, label: "精选", handler: ->(record) { record.touch }
+
+    # 6. 列表页字段定义 (List View)
+    resource.list do
+      field :id, sortable: true
+<% attrs.each do |a| -%>
+      field :<%= a.name %>, label: "<%= a.name.humanize %>"
+<% end -%>
+      field :created_at, label: "创建时间", sortable: true
+      # 自定义渲染示例
+      # field :status, collection: [["草稿", "draft"], ["发布", "published"]] do |record, label|
+      #   css = record.status == 'published' ? 'success' : 'secondary'
+      #   content_tag :span, label, class: "badge bg-#{css}"
+      # end
+    end
+
+    # 7. 高级筛选面板 (Filters)
+    resource.filters do
+<% attrs.select { |a| [:string, :text, :integer, :date, :datetime].include?(a.type.to_sym) }.each do |a| -%>
+      field :<%= a.name %>, label: "<%= a.name.humanize %>", type: :<%= a.type %>
+<% end -%>
+      field :created_at, type: :date_range, label: "时间范围"
+      # 支持类型: :string, :select, :date_range
+    end
+
+    # 8. 表单页字段定义 (Form View)
+    resource.form do
+<% attrs.each do |a| -%>
+      field :<%= a.name %>, label: "<%= a.name.humanize %>", type: :<%= a.type == "datetime" ? "date" : a.type %>
+<% end -%>
+      # 常用类型参考:
+      # :string, :text, :password, :number, :email, :date, :datetime
+      # :file (ActiveStorage), :rich_text (ActionText)
+      # :select (单选), :multi_select (多选), :radio (单选组)
+      # 示例:
+      # field :author_id, type: :select, collection: -> { Author.all.map{|a| [a.name, a.id]} }
+    end
+
+    # 9. 详情页字段定义 (Show View - 默认自动发现所有字段)
+    # resource.show do
+    #   field :id
+    #   field :created_at
+    #   field :cover_image do |record|
+    #     image_tag url_for(record.cover_image) if record.cover_image.attached?
+    #   end
+    # end
+  end
