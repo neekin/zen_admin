@@ -1,0 +1,9 @@
+<% flash.each do |key, value| %>
+  <% alert_class = key.to_s == 'notice' ? 'success' : 'danger' %>
+  <% icon_class = key.to_s == 'notice' ? 'check' : 'ban' %>
+  <div class="alert alert-<%= alert_class %> alert-dismissible" data-controller="toast" data-toast-target="element">
+    <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+    <h5><i class="icon fas fa-<%= icon_class %>"></i> <%= key.to_s.humanize %>!</h5>
+    <%= value %>
+  </div>
+<% end %>

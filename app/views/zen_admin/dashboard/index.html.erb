@@ -1,0 +1,27 @@
+<div style="font-family: sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; border: 1px solid #eee; border-radius: 8px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+  <h1 style="color: #2c3e50;">ZenAdmin 挂载成功!</h1>
+  <p style="color: #7f8c8d; font-size: 1.1em;">
+    您现在看到的页面是由 <strong>ZenAdmin Engine</strong> 渲染的。
+  </p>
+  <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+  <div style="text-align: left; background: #f8f9fa; padding: 15px; border-radius: 4px;">
+    <p><strong>当前配置：</strong></p>
+    <ul style="list-style: none; padding: 0;">
+      <li>✅ UI 状态: <code><%= ZenAdmin.configuration.enable_ui %></code></li>
+      <li>✅ 管理路径: <code><%= ZenAdmin.configuration.admin_path %></code></li>
+    </ul>
+    
+    <p class="mt-3"><strong>已注册资源：</strong></p>
+    <ul style="padding-left: 20px;">
+      <% ZenAdmin::Registry.instance.all.each do |resource| %>
+        <li style="margin-bottom: 5px;">
+          <%= link_to resource.model.name, ui_resources_path(resource.name), style: "color: #3498db; text-decoration: none; font-weight: bold;" %>
+          <span style="color: #999; font-size: 0.9em;">(<%= resource.name %>)</span>
+        </li>
+      <% end %>
+    </ul>
+    <% if ZenAdmin::Registry.instance.all.empty? %>
+      <p style="color: #999; font-style: italic;">暂无注册资源。</p>
+    <% end %>
+  </div>
+</div>

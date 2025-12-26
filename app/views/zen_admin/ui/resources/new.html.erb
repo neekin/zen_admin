@@ -1,0 +1,11 @@
+<% content_for :title, "New #{@resource.model.name}" %>
+<% content_for :breadcrumb do %>
+  <li class="breadcrumb-item"><a href="<%= ui_resources_path(@resource.name) %>"><%= @resource.model.name.pluralize %></a></li>
+  <li class="breadcrumb-item active">New</li>
+<% end %>
+
+<div class="row">
+  <div class="col-md-12">
+    <%= render 'form', record: @record %>
+  </div>
+</div>

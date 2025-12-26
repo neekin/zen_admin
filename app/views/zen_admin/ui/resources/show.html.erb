@@ -1,0 +1,81 @@
+<%= turbo_frame_tag "modal" do %>
+  <div class="modal fade" tabindex="-1" data-controller="modal">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h4 class="modal-title"><%= @resource.model.name %> Details</h4>
+          <button type="button" class="close" data-action="modal#close" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body">
+           <table class="table table-bordered table-striped">
+             <% fields = @resource.show_fields.presence || @resource.list_fields %>
+             <% fields.each do |field| %>
+               <tr>
+                 <th style="width: 30%"><%= field.name.to_s.humanize %></th>
+                 <td>
+                    <% value = @record.send(field.name) %>
+                    <% if field.type == :select && field.options[:collection] %>
+                      <% # Try to find label from collection if possible, or just show value %>
+                      <%= value %>
+                    <% elsif field.type == :file && value.respond_to?(:attached?) && value.attached? %>
+                      <% if value.representable? %>
+                        <%= image_tag value, style: "max-height: 200px; max-width: 100%;" %>
+                      <% else %>
+                        <%= link_to value.filename.to_s, rails_blob_path(value, disposition: "attachment"), target: "_blank" %>
+                      <% end %>
+                    <% elsif field.type == :rich_text %>
+                      <div class="trix-content border p-2 rounded bg-light">
+                        <%= value %>
+                      </div>
+                    <% else %>
+                      <%= value %>
+                    <% end %>
+                 </td>
+               </tr>
+             <% end %>
+           </table>
+
+           <% if @resource.model.reflect_on_all_associations(:has_many).any? %>
+              <div class="mt-4">
+                <h5 class="border-bottom pb-2">Related Records</h5>
+                <% @resource.model.reflect_on_all_associations(:has_many).each do |assoc| %>
+                  <div class="mb-3">
+                    <label><%= assoc.name.to_s.humanize %></label>
+                    <div class="card card-outline card-secondary mb-0">
+                      <div class="card-body p-2">
+                        <ul class="list-unstyled mb-0">
+                          <% associated_records = @record.send(assoc.name).limit(10) %>
+                          <% associated_records.each do |item| %>
+                            <li>
+                              <i class="fas fa-angle-right text-muted mr-1"></i>
+                              <% associated_resource = ZenAdmin::Registry.instance[item.class] %>
+                              <% display_name = item.try(:title) || item.try(:name) || "##{item.id}" %>
+                              
+                              <% if associated_resource %>
+                                <%= link_to display_name, ui_resource_detail_path(associated_resource.name, item), data: { turbo_frame: "modal" }, class: "text-primary" %>
+                              <% else %>
+                                <%= display_name %>
+                              <% end %>
+                            </li>
+                          <% end %>
+                          <% if associated_records.empty? %>
+                            <li class="text-muted font-italic small">No related records found.</li>
+                          <% end %>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                <% end %>
+              </div>
+           <% end %>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <button type="button" class="btn btn-default" data-action="modal#close">Close</button>
+          <%= link_to "Edit", ui_resource_edit_path(@resource.name, @record), class: "btn btn-primary", data: { turbo_frame: "modal" } %>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

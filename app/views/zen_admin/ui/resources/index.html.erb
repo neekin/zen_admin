@@ -1,0 +1,39 @@
+<% content_for :title, @resource.model.name.pluralize %>
+<% content_for :breadcrumb do %>
+  <li class="breadcrumb-item active"><%= @resource.model.name.pluralize %></li>
+<% end %>
+
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">List of <%= @resource.model.name.pluralize %></h3>
+    <div class="card-tools">
+      <%= link_to ui_resource_new_path(@resource.name), class: 'btn btn-primary btn-sm', data: { turbo_frame: "modal" } do %>
+        <i class="fas fa-plus"></i> New <%= @resource.model.name %>
+      <% end %>
+    </div>
+  </div>
+  <!-- /.card-header -->
+  <div class="card-body p-0">
+    <table class="table table-striped table-hover">
+      <thead>
+        <tr>
+          <% @resource.list_fields.each do |field| %>
+            <th><%= field.name.to_s.humanize %></th>
+          <% end %>
+          <th style="width: 150px">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="resources_table_body">
+        <%= render partial: "row", collection: @records, as: :record %>
+        <% if @records.empty? %>
+          <tr>
+            <td colspan="<%= @resource.list_fields.count + 1 %>" class="text-center text-muted">
+              No records found.
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <!-- /.card-body -->
+</div>

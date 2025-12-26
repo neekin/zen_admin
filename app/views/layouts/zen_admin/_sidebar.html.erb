@@ -1,0 +1,59 @@
+<aside class="main-sidebar sidebar-dark-primary elevation-4">
+  <!-- Brand Logo -->
+  <a href="<%= zen_admin.root_path %>" class="brand-link">
+    <span class="brand-text font-weight-light px-3">ZenAdmin</span>
+  </a>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <!-- Sidebar user panel (optional) -->
+    <div class="user-panel mt-3 pb-3 mb-3 d-flex">
+      <div class="image">
+        <img src="https://ui-avatars.com/api/?name=Admin&background=random" class="img-circle elevation-2" alt="User Image">
+      </div>
+      <div class="info">
+        <a href="#" class="d-block">Administrator</a>
+      </div>
+    </div>
+
+    <!-- Sidebar Menu -->
+    <nav class="mt-2">
+      <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+        
+        <li class="nav-item">
+          <a href="<%= zen_admin.root_path %>" class="nav-link <%= 'active' if request.path == zen_admin.root_path %>">
+            <i class="nav-icon fas fa-tachometer-alt"></i>
+            <p>Dashboard</p>
+          </a>
+        </li>
+
+        <li class="nav-header">MENU</li>
+
+        <% ZenAdmin::Registry.instance.menu_items.each do |item| %>
+          <% if item[:type] == :resource %>
+            <% resource = item[:object] %>
+            <li class="nav-item">
+              <a href="<%= zen_admin.ui_resources_path(resource.name) %>" class="nav-link <%= 'active' if params[:resource_name] == resource.name %>">
+                <i class="nav-icon <%= (resource.respond_to?(:menu_options) && resource.menu_options[:icon]) || 'fas fa-circle' %>"></i>
+                <p>
+                  <%= (resource.respond_to?(:menu_options) && resource.menu_options[:label]) || resource.model_name.pluralize %>
+                </p>
+              </a>
+            </li>
+          <% else %>
+            <% link = item[:object] %>
+            <li class="nav-item">
+              <a href="<%= link[:path] %>" class="nav-link">
+                <i class="nav-icon <%= link[:icon] %>"></i>
+                <p><%= link[:label] %></p>
+              </a>
+            </li>
+          <% end %>
+        <% end %>
+
+      </ul>
+    </nav>
+    <!-- /.sidebar-menu -->
+  </div>
+  <!-- /.sidebar -->
+</aside>

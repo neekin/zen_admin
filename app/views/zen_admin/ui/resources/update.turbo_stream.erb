@@ -1,0 +1,2 @@
+<%= turbo_stream.replace dom_id(@record), partial: "row", locals: { record: @record } %>
+<%= turbo_stream.update "flash", partial: "layouts/zen_admin/flash" %>

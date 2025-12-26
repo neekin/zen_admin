@@ -1,0 +1,99 @@
+<%= turbo_frame_tag "modal" do %>
+  <div class="modal fade" tabindex="-1" data-controller="modal" data-action="turbo:submit-end->modal#submitEnd">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h4 class="modal-title"><%= action_name.humanize %> <%= @resource.model.name %></h4>
+          <button type="button" class="close" data-action="modal#close" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        
+        <%= form_with model: [@resource.name.to_sym, @record], url: action_name == 'new' ? ui_resources_path(@resource.name) : ui_resource_show_path(@resource.name, @record), method: action_name == 'new' ? :post : :patch do |form| %>
+          <div class="modal-body">
+            <% if @record.errors.any? %>
+              <div class="alert alert-danger alert-dismissible">
+                <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+                <h5><i class="icon fas fa-ban"></i> Error!</h5>
+                <%= pluralize(@record.errors.count, "error") %> prohibited this <%= @resource.model.name.downcase %> from being saved:
+                <ul>
+                  <% @record.errors.each do |error| %>
+                    <li><%= error.full_message %></li>
+                  <% end %>
+                </ul>
+              </div>
+            <% end %>
+
+            <% @resource.form_fields.each do |field| %>
+              <div class="form-group">
+                <%= form.label field.name, field.name.to_s.humanize %>
+                <% case field.type.to_sym %>
+                <% when :password %>
+                  <%= form.password_field field.name, class: 'form-control', placeholder: "Enter #{field.name.to_s.humanize}" %>
+                <% when :text %>
+                  <%= form.text_area field.name, class: 'form-control', rows: 3, placeholder: "Enter #{field.name.to_s.humanize}" %>
+                <% when :select %>
+                  <% collection = field.options[:collection] %>
+                  <% collection = collection.call if collection.respond_to?(:call) %>
+                  <%= form.select field.name, collection, { include_blank: true }, { class: 'form-control' } %>
+                <% when :file %>
+                  <div class="custom-file">
+                    <%= form.file_field field.name, class: 'custom-file-input' %>
+                    <%= form.label field.name, class: 'custom-file-label' %>
+                  </div>
+                <% when :rich_text %>
+                  <%= form.rich_text_area field.name %>
+                <% else %>
+                  <%= form.text_field field.name, class: 'form-control', placeholder: "Enter #{field.name.to_s.humanize}" %>
+                <% end %>
+              </div>
+            <% end %>
+
+            <% if @record.persisted? && @resource.model.reflect_on_all_associations(:has_many).any? %>
+              <div class="mt-4">
+                <h5 class="border-bottom pb-2">Related Records</h5>
+                <% @resource.model.reflect_on_all_associations(:has_many).each do |assoc| %>
+                  <div class="mb-3">
+                    <label><%= assoc.name.to_s.humanize %></label>
+                    <div class="card card-outline card-secondary mb-0">
+                      <div class="card-body p-2">
+                        <ul class="list-unstyled mb-0">
+                          <% associated_records = @record.send(assoc.name).limit(5) %>
+                          <% associated_records.each do |item| %>
+                            <li>
+                              <i class="fas fa-angle-right text-muted mr-1"></i>
+                              <% associated_resource = ZenAdmin::Registry.instance[item.class] %>
+                              <% display_name = item.try(:title) || item.try(:name) || "##{item.id}" %>
+                              
+                              <% if associated_resource %>
+                                <%= link_to display_name, ui_resource_edit_path(associated_resource.name, item), data: { turbo_frame: "modal" }, class: "text-dark" %>
+                              <% else %>
+                                <%= display_name %>
+                              <% end %>
+                            </li>
+                          <% end %>
+                          <% if associated_records.empty? %>
+                            <li class="text-muted font-italic small">No related records found.</li>
+                          <% end %>
+                          <% if @record.send(assoc.name).count > 5 %>
+                            <li class="mt-1 small text-primary font-weight-bold">
+                              ... and <%= @record.send(assoc.name).count - 5 %> more
+                            </li>
+                          <% end %>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+          <div class="modal-footer justify-content-between">
+            <button type="button" class="btn btn-default" data-action="modal#close">Close</button>
+            <%= form.submit class: "btn btn-primary" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>
