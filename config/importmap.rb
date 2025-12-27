@@ -5,4 +5,6 @@ pin "@hotwired/stimulus-loading", to: "stimulus-loading.js", preload: true
 pin "trix"
 pin "@rails/actiontext", to: "actiontext.esm.js"
 pin "@rails/activestorage", to: "activestorage.esm.js"
-pin_all_from "zen_admin/app/javascript/controllers", under: "controllers"
+
+# Use absolute path to pin controllers from the engine
+pin_all_from ZenAdmin::Engine.root.join("app/javascript/controllers"), under: "controllers"

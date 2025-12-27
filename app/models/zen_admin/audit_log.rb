@@ -35,12 +35,12 @@ module ZenAdmin
       resource.soft_delete = false
       
       resource.list do
-        field :admin_username, label: I18n.t('zen_admin.models.audit_log.fields.admin_username')
-        field :resource_type, label: I18n.t('zen_admin.models.audit_log.fields.resource_type') do |log|
+        field :admin_username, label: :'zen_admin.models.audit_log.fields.admin_username'
+        field :resource_type, label: :'zen_admin.models.audit_log.fields.resource_type' do |log|
           res = ZenAdmin::Registry.instance[log.resource_type]
           res ? res.label : log.resource_type
         end
-        field :action, label: I18n.t('zen_admin.models.audit_log.fields.action') do |log|
+        field :action, label: :'zen_admin.models.audit_log.fields.action' do |log|
           color = case log.action
                   when 'create' then 'success'
                   when 'update' then 'info'
@@ -57,7 +57,7 @@ module ZenAdmin
           content_tag :span, label, class: "badge bg-#{color}"
         end
         field :note, label: "业务备注"
-        field :created_at, label: I18n.t('zen_admin.models.audit_log.fields.created_at') do |log|
+        field :created_at, label: :'zen_admin.models.audit_log.fields.created_at' do |log|
           tz = ZenAdmin.configuration.try(:time_zone) || "UTC"
           log.created_at.in_time_zone(tz).strftime("%Y-%m-%d %H:%M:%S")
         end

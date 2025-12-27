@@ -62,5 +62,19 @@ module ZenAdmin
       return text if phrases.blank? || text.blank? || !text.is_a?(String)
       highlight(text, phrases, highlighter: '<mark class="p-0 bg-warning">\\1</mark>')
     end
+
+    def menu_item_visible?(item, user)
+      case item[:type]
+      when :resource
+        user.can?("#{item[:object].name}:index")
+      when :link
+        item[:object][:permission].blank? || user.can?(item[:object][:permission])
+      when :group
+        # A group is visible if ANY of its children are visible
+        item[:items].any? { |sub_item| menu_item_visible?(sub_item, user) }
+      else
+        false
+      end
+    end
   end
 end

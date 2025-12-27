@@ -12,8 +12,16 @@ module ZenAdmin
       check_permission("create")
     end
 
+    def new?
+      create?
+    end
+
     def update?
       check_permission("update")
+    end
+
+    def edit?
+      update?
     end
 
     def destroy?
@@ -29,7 +37,12 @@ module ZenAdmin
       klass = record.is_a?(Class) ? record : record.class
       resource_name = klass.name.underscore.pluralize.gsub('/', '_')
       
-      user.can?("#{resource_name}:#{action}")
+      permission = "#{resource_name}:#{action}"
+      result = user.can?(permission)
+      
+      Rails.logger.debug "[ZenAdmin] Auth Check: User=#{user.username} | Permission=#{permission} | Result=#{result}"
+      
+      result
     end
   end
 end

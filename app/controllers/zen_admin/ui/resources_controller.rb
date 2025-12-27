@@ -17,6 +17,11 @@ module ZenAdmin
         end
 
         if params[:scope] == 'trash'
+          # Accessing trash requires destroy permission
+          unless current_admin_user.can?("#{@resource.name}:destroy") || (current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin?)
+            raise Pundit::NotAuthorizedError, "not allowed to access trash for #{@resource.name}"
+          end
+
           @records = ZenAdmin::TrashItem.where(resource_type: @resource.model_name)
                                        .order(created_at: :desc)
                                        .page(params[:page]).per(params[:limit] || 10)
@@ -103,32 +108,48 @@ module ZenAdmin
         render layout: false if turbo_frame_request?
       end
 
-      def new
-        @record = @resource.model.new
-        authorize @record, policy_class: ZenAdmin::ResourcePolicy
-        render layout: false if turbo_frame_request?
-      end
-
-      def create
-        @record = @resource.model.new(permitted_params)
-        authorize @record, policy_class: ZenAdmin::ResourcePolicy
-        respond_to do |format|
-          if @record.save
-            ZenAdmin::AuditLog.record(current_admin_user, @record, 'create', changes: @record.attributes, request: request)
-            format.html { redirect_to ui_resource_index_path(@resource.name), notice: t('zen_admin.messages.created', resource: @resource.label) }
-            format.turbo_stream { flash.now[:notice] = t('zen_admin.messages.created', resource: @resource.label) }
-          else
-            format.html { render :new, status: :unprocessable_entity, layout: (false if turbo_frame_request?) }
-          end
-        end
-      end
-
-      def edit
-        @record = @resource.model.find(params[:id])
-        authorize @record, policy_class: ZenAdmin::ResourcePolicy
-        render layout: false if turbo_frame_request?
-      end
-
+                      def new
+                        @record = @resource.model.new
+                        
+                        # DEBUG LOGGING
+                        permission_key = "#{@resource.name}:create"
+                        has_permission = current_admin_user.can?(permission_key)
+                        is_super = current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin?
+                        Rails.logger.error "🛑 SECURITY CHECK: User=#{current_admin_user.username} | Permission Key=[#{permission_key}] | Has Permission?=#{has_permission} | Is Super?=#{is_super}"
+                
+                        # 显式双重校验，防止 Pundit 策略推断异常
+                        unless has_permission || is_super
+                          raise Pundit::NotAuthorizedError, "not allowed to create? this #{@resource.name}"
+                        end
+                
+                        authorize @record, policy_class: ZenAdmin::ResourcePolicy
+                        render layout: false if turbo_frame_request?
+                      end          
+                def create
+                  @record = @resource.model.new(permitted_params)
+                  authorize @record, policy_class: ZenAdmin::ResourcePolicy
+                  respond_to do |format|
+                    if @record.save
+                      ZenAdmin::AuditLog.record(current_admin_user, @record, 'create', changes: @record.attributes, request: request)
+                      format.html { redirect_to ui_resource_index_path(@resource.name), notice: t('zen_admin.messages.created', resource: @resource.label) }
+                      format.turbo_stream { flash.now[:notice] = t('zen_admin.messages.created', resource: @resource.label) }
+                    else
+                      format.html { render :new, status: :unprocessable_entity, layout: (false if turbo_frame_request?) }
+                    end
+                  end
+                end
+          
+                def edit
+                  @record = @resource.model.find(params[:id])
+                  
+                  # 显式双重校验
+                  unless current_admin_user.can?("#{@resource.name}:update") || (current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin?)
+                    raise Pundit::NotAuthorizedError, "not allowed to update? this #{@resource.name}"
+                  end
+          
+                  authorize @record, policy_class: ZenAdmin::ResourcePolicy
+                  render layout: false if turbo_frame_request?
+                end
       def update
         @record = @resource.model.find(params[:id])
         authorize @record, policy_class: ZenAdmin::ResourcePolicy
@@ -190,9 +211,19 @@ module ZenAdmin
         ids = params[:ids] || []
         action_name = params[:bulk_operation].to_sym
         definition = @resource.batch_actions[action_name]
+        
         if ids.any? && definition
+          # 权限校验：删除操作查 destroy，自定义操作查对应权限点
+          if action_name == :delete
+            authorize @resource.model, :destroy?, policy_class: ZenAdmin::ResourcePolicy
+          else
+            # 检查自定义权限 (如 posts:publish)
+            unless current_admin_user.can?("#{@resource.name}:#{action_name}") || (current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin?)
+              raise Pundit::NotAuthorizedError, "not allowed to perform #{action_name} on #{@resource.name}"
+            end
+          end
+
           records = @resource.model.where(id: ids)
-          authorize @resource.model, :destroy?, policy_class: ZenAdmin::ResourcePolicy if action_name == :delete
           if definition[:method] && @resource.model.respond_to?(definition[:method])
             @resource.model.send(definition[:method], records)
           elsif definition[:handler]
@@ -209,7 +240,13 @@ module ZenAdmin
         @record = @resource.model.find(params[:id])
         action_name = params[:operation].to_sym
         definition = @resource.member_actions[action_name]
+        
         if definition
+          # 权限校验
+          unless current_admin_user.can?("#{@resource.name}:#{action_name}") || (current_admin_user.respond_to?(:super_admin?) && current_admin_user.super_admin?)
+            raise Pundit::NotAuthorizedError, "not allowed to perform #{action_name} on #{@resource.name}"
+          end
+
           instance_exec(@record, &definition[:handler]) if definition[:handler]
           @record.send(definition[:method]) if definition[:method] && @record.respond_to?(definition[:method])
           ZenAdmin::AuditLog.record(current_admin_user, @record, "member_#{action_name}", request: request) unless @zen_admin_audited

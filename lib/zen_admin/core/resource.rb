@@ -24,7 +24,7 @@ module ZenAdmin
         @show_fields = []
         @search_fields = []
         @filters = []
-        @actions = []
+        @actions = [:index, :new, :create, :edit, :update, :show, :destroy]
         @menu_options = { visible: true, label: nil, icon: nil, position: 10 }
         @includes_list = []
         @batch_actions = {}

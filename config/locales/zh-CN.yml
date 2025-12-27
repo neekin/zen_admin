@@ -44,7 +44,7 @@ zh-CN:
 
     models:
       # 映射 ActiveStorage 关联
-      active_storage/attachment:
+      "active_storage/attachment":
         one: "系统自动附件"
         other: "系统自动附件"
         fields:

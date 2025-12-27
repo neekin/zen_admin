@@ -42,7 +42,7 @@ en:
       attachment_info: "This list contains all attachments automatically associated via ActiveStorage (e.g., rich text illustrations)."
 
     models:
-      active_storage/attachment:
+      "active_storage/attachment":
         one: "Attachment"
         other: "Attachments"
         fields:

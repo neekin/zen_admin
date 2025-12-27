@@ -45,5 +45,7 @@ ActiveSupport.on_load(:action_controller) do
   include ZenAdmin::LinkRegisterable
 
   include ZenAdmin::Authenticatable
+  
+  helper ZenAdmin::ApplicationHelper
 
 end

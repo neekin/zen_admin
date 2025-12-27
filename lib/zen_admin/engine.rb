@@ -4,6 +4,9 @@ module ZenAdmin
 
     initializer "zen_admin.i18n" do |app|
       app.config.i18n.default_locale = ZenAdmin.configuration.default_locale
+      # Add engine locales to host app
+      app.config.i18n.load_path += Dir[root.join("config", "locales", "**", "*.{rb,yml}")]
+      
       # 设置 Rails 时区
       Time.zone = ZenAdmin.configuration.time_zone
       Groupdate.time_zone = Time.zone if defined?(Groupdate)

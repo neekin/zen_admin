@@ -12,7 +12,7 @@
         <i class="fas fa-arrow-left me-1"></i> 返回列表
       <% end %>
     <% else %>
-      <% if @resource.actions.include?(:new) %>
+      <% if @resource.actions.include?(:new) && current_admin_user.can?("#{@resource.name}:create") %>
         <%= link_to new_ui_resource_path(@resource.name), class: 'btn btn-primary btn-sm shadow-sm', data: { turbo_frame: "modal" } do %>
           <i class="fas fa-plus me-1"></i> <%= t('zen_admin.actions.new', resource: resource_label) %>
         <% end %>
@@ -20,7 +20,7 @@
       
       <span class="mx-1"></span>
 
-      <% if @resource.try(:soft_delete) %>
+      <% if @resource.try(:soft_delete) && current_admin_user.can?("#{@resource.name}:destroy") %>
         <%= link_to ui_resource_index_path(@resource.name, scope: 'trash'), class: 'btn btn-outline-secondary btn-sm shadow-sm' do %>
           <i class="fas fa-trash-alt me-1"></i> 回收站
         <% end %>
@@ -231,21 +231,21 @@
 
   <div class="card-footer bg-white py-3">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-center">
-      <div class="text-muted small mb-2 mb-md-0">
-        <%= page_entries_info @records %>
-      </div>
-      
-      <div class="d-flex align-items-center">
-        <div class="zen-pagination pagination-sm me-4">
-          <%= paginate @records %>
-        </div>
-
-        <% # 智能显示页容量选择 (仅当总数 > 10 时) %>
-        <% if @records.total_count > 10 %>
-          <div class="d-flex align-items-center ms-2 border-start ps-4">
-            <span class="text-muted small me-2 text-nowrap"><%= t('zen_admin.ui.show_limit') %></span>
-            <form action="<%= request.path %>" method="get" class="d-inline" data-turbo-frame="_top">
-              <% # 复制当前所有搜索参数 %>
+      <div class="d-flex align-items-center text-muted small mb-2 mb-md-0">
+        <% if @records.any? %>
+          <% 
+            start_entry = @records.offset_value + 1
+            end_entry = @records.offset_value + @records.length
+            total_entries = @records.total_count
+          %>
+          <span>
+            显示第 <%= start_entry %> 到第 <%= end_entry %> 条记录，总共 <%= total_entries %> 条记录
+          </span>
+          
+          <% if total_entries > 10 || params[:limit].to_i > 0 %>
+            <span class="mx-2">，</span>
+            <span class="text-nowrap">每页显示</span>
+            <form action="<%= request.path %>" method="get" class="d-inline mx-1" data-turbo-frame="_top">
               <% (params.to_unsafe_h.except(:controller, :action, :limit, :page)).each do |k, v| %>
                 <% if v.is_a?(Hash) %>
                   <% v.each { |sk, sv| %> <input type="hidden" name="<%= k %>[<%= sk %>]" value="<%= sv %>"> <% } %>
@@ -253,12 +253,19 @@
                   <input type="hidden" name="<%= k %>" value="<%= v %>">
                 <% end %>
               <% end %>
-              <select name="limit" class="form-select form-select-sm" style="width: auto; height: 31px;" onchange="this.form.submit()">
+              <select name="limit" class="form-select form-select-sm d-inline-block" style="width: auto; height: 28px; padding: 2px 30px 2px 10px; font-size: 0.75rem;" onchange="this.form.submit()">
                 <%= options_for_select([10, 25, 50, 100], selected: params[:limit] || 10) %>
               </select>
             </form>
-          </div>
+            <span class="text-nowrap">条记录</span>
+          <% end %>
+        <% else %>
+          <span class="text-muted italic">暂无记录</span>
         <% end %>
+      </div>
+      
+      <div class="zen-pagination pagination-sm">
+        <%= paginate @records, theme: 'zen_admin' %>
       </div>
     </div>
   </div>
@@ -279,4 +286,7 @@
   .form-check-input { cursor: pointer; width: 1.1rem; height: 1.1rem; margin: 0 !important; }
   .table th .d-inline-flex, .table td .d-inline-flex { line-height: 1; height: 1.25rem; }
   .shadow-xs { box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+  
+  /* 列表底部隐约阴影 */
+  .card-footer { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border-bottom-left-radius: 0.25rem; border-bottom-right-radius: 0.25rem; z-index: 1; position: relative; }
 </style>
